@@ -1,5 +1,5 @@
 {
-  "name": "chartree",
+  "name": "chartree-svg",
   "version": "0.1.0",
   "description": "Gráficos SVG mínimos, rápidos y accesibles, sin dependencias",
   "keywords": ["graficos", "charts", "svg", "accesibilidad", "accessibility", "ssr", "typescript"],

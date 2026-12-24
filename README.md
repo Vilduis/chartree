@@ -13,7 +13,7 @@ Gráficos SVG para la web: ligeros, accesibles y sin dependencias.
 ## Instalación
 
 ```sh
-npm install chartree
+npm install chartree-svg
 ```
 
 ## Uso
@@ -23,7 +23,7 @@ npm install chartree
 ```
 
 ```js
-import { crearGrafico } from "chartree";
+import { crearGrafico } from "chartree-svg";
 
 crearGrafico("#ventas", {
   tipo: "barras",
@@ -96,7 +96,7 @@ Al pasar un gráfico apilado u horizontal a otro tipo, desactiva también esas o
 ## En servidor
 
 ```js
-import { generarSVG, generarTabla } from "chartree";
+import { generarSVG, generarTabla } from "chartree-svg";
 
 const svg = generarSVG({ ...opciones, ancho: 640 });
 const tabla = generarTabla(opciones); // alternativa accesible, máximo 1000 filas
