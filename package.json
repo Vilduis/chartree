@@ -1,0 +1,27 @@
+{
+  "name": "chartree",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gráficos SVG mínimos, rápidos y accesibles, sin dependencias",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist"],
+  "main": "./dist/chartree.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/chartree.js" }
+  },
+  "scripts": {
+    "tipos": "tsc --noEmit",
+    "test": "node --test \"pruebas/*.test.ts\"",
+    "build": "npm run build:esm && npm run build:global && npm run build:tipos",
+    "build:esm": "esbuild src/index.ts --bundle --minify --format=esm --target=es2022 --outfile=dist/chartree.js",
+    "build:global": "esbuild src/index.ts --bundle --minify --format=iife --global-name=Chartree --target=es2022 --outfile=dist/chartree.global.js",
+    "build:tipos": "tsc --emitDeclarationOnly --declaration --noEmit false --outDir dist"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
