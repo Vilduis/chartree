@@ -1,4 +1,4 @@
-/** Eje X continuo: lectura de valores, orden, escalas y marcas de número y de calendario. */
+/** Eje X continuo (números y fechas): valores, orden y marcas. */
 import { crearEscala, type Escala } from "./escala.ts";
 
 type TipoContinuo = "numero" | "fecha";
@@ -65,7 +65,7 @@ export function ordenarFilas<T extends object>(
   };
 }
 
-/** Formato de las marcas de una escala: se abrevia (10 mil) solo si dos decimales bastan para distinguirlas. */
+/** Abrevia las marcas (10 mil) solo si dos decimales bastan para distinguirlas. */
 export function formatoMarcas(escala: Escala, idioma: string): (v: number) => string {
   const mayor = Math.max(-escala.min, escala.max);
   const grande = mayor >= 10000 && escala.paso / mayor >= 0.01;
@@ -92,7 +92,7 @@ const resto = (a: number, b: number): number => ((a % b) + b) % b;
 function alinear(t: number, unidad: Unidad, paso: number): number {
   const f = new Date(t);
   if (unidad === "s" || unidad === "min") {
-    // Con aritmética y no con setMinutes: en la hora repetida este retrocedería una hora entera.
+    // Sin setMinutes: en la hora repetida retrocedería una hora entera.
     const p = paso * (unidad === "s" ? S : MIN);
     const desfase = f.getTimezoneOffset() * MIN;
     return Math.floor((t - desfase) / p) * p + desfase;
@@ -105,7 +105,7 @@ function alinear(t: number, unidad: Unidad, paso: number): number {
   f.setHours(0, 0, 0, 0);
   if (unidad === "d") {
     const dia = Math.round((f.getTime() - f.getTimezoneOffset() * MIN) / D);
-    f.setDate(f.getDate() - resto(dia - 4, paso)); // el día 4 desde 1970 fue lunes
+    f.setDate(f.getDate() - resto(dia - 4, paso)); // el 5 de enero de 1970 (día 4) fue lunes
   } else if (unidad === "mes") f.setMonth(f.getMonth() - (f.getMonth() % paso), 1);
   else f.setFullYear(f.getFullYear() - resto(f.getFullYear(), paso), 0, 1);
   return f.setHours(0, 0, 0, 0);
@@ -176,10 +176,7 @@ export function fechaCompleta(valores: Float64Array, idioma: string): (t: number
   };
 }
 
-/**
- * Dominio y marcas para unas `cantidad` divisiones. Con `holgado` (dispersión) el dominio llega
- * hasta las marcas redondas que envuelven los datos; si no, es exactamente el de los datos.
- */
+/** Dominio y marcas. Con `holgado` (dispersión), el dominio se amplía hasta marcas redondas. */
 export function crearEjeX(
   tipo: TipoContinuo,
   valores: Float64Array,

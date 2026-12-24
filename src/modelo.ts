@@ -24,13 +24,11 @@ export interface Modelo {
   tipo: Tipo;
   apilado: boolean;
   horizontal: boolean;
-  /** Solo en circular y dona. */
   porciones?: Porcion[];
   /** Elementos que se pueden recorrer: categorías o porciones. */
   items: number;
   ancho: number;
   alto: number;
-  /** Área de dibujo. */
   x: number;
   y: number;
   w: number;
@@ -60,7 +58,7 @@ const COLORES = [
   ["#ec4647", "#eb6263"],
 ] as const;
 
-/** Caracteres que se escriben, como mucho, de una categoría. */
+/** Longitud máxima de una etiqueta de categoría. */
 export const MAX_CATEGORIA = 16;
 
 /** Ancho aproximado a 12px: evita medir en el DOM y permite usarlo en servidor. */
@@ -79,7 +77,6 @@ const medida = (v: number | undefined, defecto: number): number =>
 const TIPOS: readonly Tipo[] = ["barras", "lineas", "area", "circular", "dona", "dispersion"];
 const EJES = ["categoria", "numero", "fecha"] as const;
 
-/** El eje X pedido o, si falta, el que corresponde al tipo y a los datos. */
 function ejeDe<T extends object>(op: Opciones<T>): (typeof EJES)[number] {
   const admite = op.tipo === "lineas" || op.tipo === "area" || op.tipo === "dispersion";
   let eje = op.ejeX;
@@ -113,8 +110,7 @@ function crearPorciones(
     for (const i of orden.slice(COLORES.length - 1)) otros += valores[i]!;
     indices = orden.slice(0, COLORES.length - 1).sort((a, b) => a - b);
   }
-  // Con 7 porciones la última toca a la primera, y violeta junto a azul se confunden:
-  // en ese caso violeta y verde intercambian su lugar.
+  // Con 7 porciones violeta tocaría a azul, y se confunden: cambia su lugar con verde.
   const siete = indices.length === 7 && !otros;
   const porciones = indices.map((i, p): Porcion => ({
     nombre: nombre(i), valor: valores[i]!, color: colores?.[i] ?? colorDe(siete && p > 4 ? 11 - p : p), desde: 0, hasta: 0,
@@ -170,7 +166,7 @@ export function crearModelo<T extends object>(op: Opciones<T>): Modelo {
   const series = campos.map((campo, s): Serie => {
     const valores = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      const v = aNumero(datos[i]![campo]);
+      const v = aNumero(datos[i]?.[campo]);
       valores[i] = v;
       if (apilado) continue;
       if (v < min) min = v;
@@ -268,7 +264,6 @@ export function crearModelo<T extends object>(op: Opciones<T>): Modelo {
     const { formatoX } = op;
     const propio = formatoX && ((v: number) => String(formatoX(fecha ? new Date(v) : v)));
     const completo = propio ?? (fecha ? fechaCompleta(valores, idioma) : (v: number) => normal.format(v));
-    // Menos marcas hasta que sus etiquetas quepan una al lado de otra.
     for (let cantidad = Math.max(2, Math.floor(w / 80)); ; cantidad--) {
       continuo = crearEjeX(tipoX as "numero" | "fecha", valores, cantidad, dispersion, idioma, completo, propio);
       if (!(cantidad > 1) || cabenEtiquetas(continuo, x, w, ancho)) break;
@@ -288,7 +283,7 @@ export function crearModelo<T extends object>(op: Opciones<T>): Modelo {
 
 /** Posición de un valor de X entre 0 y 1; con un solo valor, al centro. */
 export function fraccionX({ min, max }: EjeContinuo, v: number): number {
-  const rango = max / 2 - min / 2; // se divide antes de restar para no desbordar
+  const rango = max / 2 - min / 2; // sin desbordar con valores enormes
   return rango > 0 ? (v / 2 - min / 2) / rango : 0.5;
 }
 
@@ -296,7 +291,7 @@ export function fraccionX({ min, max }: EjeContinuo, v: number): number {
 export const columnaX = (e: EjeContinuo, w: number, i: number): number =>
   Math.min(Math.floor(w) - 1, Math.floor(w * fraccionX(e, e.valores[i]!)));
 
-/** Etiquetas del eje X continuo que caben sin solaparse ni salir del SVG, de izquierda a derecha. */
+/** Etiquetas del eje X continuo que caben sin solaparse ni salir del SVG. */
 export function etiquetasX(e: EjeContinuo, x: number, w: number, ancho: number) {
   const etiquetas: { centro: number; texto: string }[] = [];
   let libre = -Infinity;
@@ -333,7 +328,7 @@ export const grupoDe = (n: number, pixeles: number, c: number): [number, number]
   Math.floor(((c + 1) * n) / pixeles),
 ];
 
-/** La categoría con el valor más extremo del grupo o, apilado, con la mayor suma absoluta. */
+/** La categoría más extrema del grupo o, apilado, la de mayor suma absoluta. */
 export function masExtrema(m: Modelo, desde: number, hasta: number): number {
   let mejor = desde;
   let extremo = -1;

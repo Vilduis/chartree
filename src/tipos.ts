@@ -21,10 +21,10 @@ export interface Opciones<T extends object = Record<string, unknown>> {
   titulo?: string;
   /** Texto para lectores de pantalla. Si falta, se genera un resumen. */
   descripcion?: string;
-  /** Solo para generarSVG; crearGrafico usa el ancho del contenedor. */
+  /** Para generarSVG; crearGrafico usa el del contenedor y este solo si aquel no tiene ancho. */
   ancho?: number;
   alto?: number;
-  /** Idioma de los números. Por defecto "es". */
+  /** Idioma de números y fechas. Por defecto "es". */
   idioma?: string;
   formato?: (valor: number) => string;
   /** Color CSS por serie (en el orden de `y`) o por porción (en el orden de `datos`). */

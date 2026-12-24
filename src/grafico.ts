@@ -10,6 +10,7 @@ export interface Grafico<T extends object> {
   exportar(formato: "svg" | "png", opciones?: OpcionesExportar): Promise<Blob>;
   /** Descarga el gráfico; el formato sale de la extensión: "ventas.png" o "ventas.svg". */
   descargar(nombre: string, opciones?: OpcionesExportar): Promise<void>;
+  /** Quita el gráfico de la página; después, `actualizar` no hace nada y exportar da error. */
   destruir(): void;
 }
 
@@ -26,6 +27,7 @@ export function crearGrafico<T extends object>(
   let marca: SVGGElement;
   let anchoGlobo = 0;
   let altoGlobo = 0;
+  let destruido = false;
 
   const lienzo = document.createElement("div");
   lienzo.tabIndex = 0;
@@ -132,8 +134,7 @@ export function crearGrafico<T extends object>(
     const i = indiceEn(m, x, y);
     mostrar(i, false);
     if (i < 0) return;
-    // Con ratón el globo sigue al puntero: si solo saltara entre categorías, parecería lento.
-    // Con el dedo se ancla al dato, porque la mano lo taparía.
+    // El globo sigue al ratón; con el dedo se ancla al dato, porque la mano lo taparía.
     if (e.pointerType === "touch") colocar(...anclaDe(m, i));
     else colocar(x - 4, x + 4, y + 12);
   };
@@ -167,8 +168,11 @@ export function crearGrafico<T extends object>(
   });
   observador.observe(raiz);
 
-  const exportar: Grafico<T>["exportar"] = async (formato, extra) =>
-    aBlob(dibujo.firstElementChild as SVGSVGElement, formato, extra);
+  const exportar: Grafico<T>["exportar"] = async (formato, extra) => {
+    // Fuera de la página no hay estilos calculados: la imagen saldría sin colores.
+    if (destruido) throw new Error("Chartree: no se puede exportar un gráfico destruido");
+    return aBlob(dibujo.firstElementChild as SVGSVGElement, formato, extra);
+  };
 
   return {
     exportar,
@@ -178,6 +182,7 @@ export function crearGrafico<T extends object>(
       guardar(await exportar(formato, extra), nombre);
     },
     actualizar(cambios) {
+      if (destruido) return;
       const previas = op;
       op = { ...op, ...cambios };
       try {
@@ -188,6 +193,7 @@ export function crearGrafico<T extends object>(
       }
     },
     destruir() {
+      destruido = true;
       observador.disconnect();
       lienzo.remove();
       detalles.remove();

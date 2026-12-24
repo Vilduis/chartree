@@ -1,25 +1,35 @@
 {
   "name": "chartree",
   "version": "0.1.0",
-  "private": true,
   "description": "Gráficos SVG mínimos, rápidos y accesibles, sin dependencias",
+  "keywords": ["graficos", "charts", "svg", "accesibilidad", "accessibility", "ssr", "typescript"],
+  "license": "MIT",
+  "author": "Vilduis",
+  "homepage": "https://github.com/Vilduis/chartree#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/Vilduis/chartree.git" },
+  "bugs": "https://github.com/Vilduis/chartree/issues",
   "type": "module",
   "sideEffects": false,
   "files": ["dist"],
   "main": "./dist/chartree.js",
   "types": "./dist/index.d.ts",
+  "unpkg": "./dist/chartree.global.js",
+  "jsdelivr": "./dist/chartree.global.js",
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/chartree.js" }
   },
   "scripts": {
     "tipos": "tsc --noEmit",
     "test": "node --test \"pruebas/*.test.ts\"",
+    "test:navegador": "npm run build:global && playwright test",
     "build": "npm run build:esm && npm run build:global && npm run build:tipos",
     "build:esm": "esbuild src/index.ts --bundle --minify --format=esm --target=es2022 --outfile=dist/chartree.js",
     "build:global": "esbuild src/index.ts --bundle --minify --format=iife --global-name=Chartree --target=es2022 --outfile=dist/chartree.global.js",
-    "build:tipos": "tsc --emitDeclarationOnly --declaration --noEmit false --outDir dist"
+    "build:tipos": "tsc --emitDeclarationOnly --declaration --noEmit false --outDir dist",
+    "prepublishOnly": "npm run tipos && npm test && npm run build && npm run test:navegador"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.0.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"

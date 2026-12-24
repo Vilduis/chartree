@@ -8,30 +8,35 @@ Gráficos SVG para la web: ligeros, accesibles y sin dependencias.
 - **Tema claro y oscuro** automático, y colores pensados para daltonismo.
 - **Funciona en servidor:** `generarSVG()` no necesita DOM.
 
-> Versión 0.1, en desarrollo. Aún no está publicada en npm.
+> Versión 0.1: la API todavía puede cambiar.
+
+## Instalación
+
+```sh
+npm install chartree
+```
 
 ## Uso
 
-Compila la librería con `npm install` y `npm run build`. Después:
-
 ```html
 <div id="ventas"></div>
-<script type="module">
-  import { crearGrafico } from "./dist/chartree.js";
-
-  crearGrafico("#ventas", {
-    tipo: "barras",
-    titulo: "Ventas por mes",
-    datos: [{ mes: "Ene", total: 120 }, { mes: "Feb", total: 180 }],
-    x: "mes",
-    y: "total",
-  });
-</script>
 ```
 
-Sin módulos, carga `dist/chartree.global.js` y usa `Chartree.crearGrafico(...)`.
+```js
+import { crearGrafico } from "chartree";
 
-Para ver todos los tipos, compila y abre `demo/index.html`.
+crearGrafico("#ventas", {
+  tipo: "barras",
+  titulo: "Ventas por mes",
+  datos: [{ mes: "Ene", total: 120 }, { mes: "Feb", total: 180 }],
+  x: "mes",
+  y: "total",
+});
+```
+
+Sin herramientas de compilación, carga `dist/chartree.global.js` con `<script>` y usa `Chartree.crearGrafico(...)`.
+
+Para ver todos los tipos, clona el repositorio, ejecuta `npm install` y `npm run build`, y abre `demo/index.html` o `demo/prueba-pokeapi.html`, que usa datos reales de PokéAPI.
 
 ## Opciones
 
@@ -91,7 +96,7 @@ Al pasar un gráfico apilado u horizontal a otro tipo, desactiva también esas o
 ## En servidor
 
 ```js
-import { generarSVG, generarTabla } from "./dist/chartree.js";
+import { generarSVG, generarTabla } from "chartree";
 
 const svg = generarSVG({ ...opciones, ancho: 640 });
 const tabla = generarTabla(opciones); // alternativa accesible, máximo 1000 filas
@@ -118,7 +123,7 @@ El modo oscuro sigue el `color-scheme` de la página. Para activarlo según el s
 
 ## Navegadores
 
-Necesita `light-dark()`: Chrome y Edge 123, Firefox 120, Safari 17.5 o posteriores. Hasta ahora solo se ha probado en Edge.
+Necesita `light-dark()`: Chrome y Edge 123, Firefox 120, Safari 17.5 o posteriores. Los tests se ejecutan en Chromium, Firefox y WebKit (el motor de Safari).
 
 ## Desarrollo
 
@@ -127,4 +132,7 @@ npm install
 npm run tipos   # comprobar tipos
 npm test        # requiere Node 24 o posterior
 npm run build   # genera dist/
+
+npx playwright install   # solo la primera vez: descarga los navegadores
+npm run test:navegador   # tooltip, teclado y exportación en navegadores reales
 ```

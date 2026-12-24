@@ -17,7 +17,7 @@ const TINTA2 = "var(--chartree-texto-2,light-dark(#666,#9c9c9c))";
 const REJILLA = "var(--chartree-rejilla,light-dark(#e7e7e7,#303030))";
 const EJE = "var(--chartree-eje,light-dark(#c2c2c2,#474747))";
 
-/** Píxel del cero y píxeles por unidad en el eje de valores (negativo en vertical: y crece hacia abajo). */
+/** Píxel del cero y píxeles por unidad (negativo en vertical: y crece hacia abajo). */
 function ejeValor(m: Modelo): [cero: number, k: number] {
   const rango = m.escala.max - m.escala.min;
   if (m.horizontal) return [m.x - m.escala.min * (m.w / rango), m.w / rango];
@@ -46,7 +46,7 @@ function barra(
 const ejeCategoria = ({ horizontal, x, y, w, h, n }: Modelo) =>
   horizontal ? ([h, y, h / n] as const) : ([w, x, w / n] as const);
 
-/** Todas las barras de una serie en un solo trazado: un nodo, haya 10 o 100.000. */
+/** Todas las barras de una serie en un solo trazado, haya 10 o 100.000. */
 function trazarBarras(m: Modelo, s: number): string {
   const { valores } = m.series[s]!;
   const total = m.series.length;
@@ -55,8 +55,7 @@ function trazarBarras(m: Modelo, s: number): string {
   let d = "";
 
   if (banda < 1) {
-    // Más datos que píxeles: cada píxel dibuja la unión de sus barras, que es
-    // lo que se vería al superponerlas todas.
+    // Más datos que píxeles: cada píxel dibuja la unión de sus barras.
     const pixeles = Math.floor(largo);
     for (let c = 0; c < pixeles; c++) {
       const [desde, hasta] = grupoDe(m.n, pixeles, c);
@@ -87,7 +86,7 @@ function trazarBarras(m: Modelo, s: number): string {
   return d;
 }
 
-/** Barras apiladas: un trazado por serie y una sola barra por categoría. */
+/** Barras apiladas: un trazado por serie. */
 function trazarApiladas(m: Modelo): string[] {
   const [largo, origen, banda] = ejeCategoria(m);
   const denso = banda < 1;
@@ -196,7 +195,7 @@ function trazarLinea(m: Modelo, s: number): { linea: string; relleno: string; pu
 /** Todos los puntos de una serie en un solo trazado. */
 function trazarPuntos(m: Modelo, s: number): string {
   const { valores } = m.series[s]!;
-  // Con muchos puntos, los que caen en la misma celda de 3px se ven iguales: basta uno.
+  // Con muchos puntos basta uno por celda de 3px: los demás no se distinguen.
   const vistos = m.n > 5000 ? new Set<string>() : undefined;
   let d = "";
   for (let i = 0; i < m.n; i++) {
@@ -256,10 +255,7 @@ export function resaltar(m: Modelo, i: number): string {
   return o;
 }
 
-/**
- * Zona [izquierda, derecha, arriba] junto a la que se coloca el globo. En horizontal se
- * añade `abajo`: el globo va debajo o encima de la banda, centrado donde acaban las barras.
- */
+/** Zona junto a la que se coloca el globo: [izquierda, derecha, arriba] y, en horizontal, abajo. */
 export function anclaDe(m: Modelo, i: number): [number, number, number, number?] {
   if (m.horizontal) {
     const [cero, k] = ejeValor(m);
@@ -346,7 +342,6 @@ function ejeHorizontal(m: Modelo): string {
   return o;
 }
 
-/** Nombres de categoría a la izquierda, alineados a la derecha. */
 function etiquetasIzquierda(m: Modelo): string {
   const banda = m.h / m.n;
   const max = Math.min(MAX_CATEGORIA, Math.floor((m.x - 8) / anchoTexto("0")));

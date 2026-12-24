@@ -167,7 +167,7 @@ const apilada = (filas: unknown[][], extra: object = {}) =>
     datos: filas.map(([a, b, d], i) => ({ c: `c${i}`, a, b, d })), ...extra,
   }) as Opciones<any>;
 
-/** Extremos [base, fin] de cada segmento, en el eje de valores, de un trazado vertical. */
+/** Extremos [base, fin] de cada segmento vertical, en el eje de valores. */
 const tramos = (d: string) =>
   d.split("z").filter(Boolean).map((t) => {
     const base = Number(t.match(/^M\S+ ([\d.]+)/)![1]);
@@ -308,5 +308,22 @@ test("un ancho o alto no finito usa el valor por defecto", () => {
   for (const malo of [NaN, Infinity]) {
     const op = { ...base, horizontal: true };
     assert.equal(generarSVG({ ...op, ancho: malo, alto: malo }), generarSVG(op));
+  }
+});
+
+test("una fila null o undefined es un dato ausente en ejes de categoría", () => {
+  const datos = [{ mes: "Ene", total: 120 }, null, { mes: "Mar", total: 180 }, undefined, { mes: "May", total: 60 }];
+  const variantes = [
+    { tipo: "barras" }, { tipo: "barras", apilado: true }, { tipo: "barras", horizontal: true },
+    { tipo: "lineas" }, { tipo: "area" }, { tipo: "circular" }, { tipo: "dona" },
+  ];
+  for (const variante of variantes) {
+    const op = { ...base, datos, ...variante } as Opciones<any>;
+    assert.doesNotThrow(() => generarSVG(op), JSON.stringify(variante));
+    const tabla = generarTabla(op);
+    assert.equal(tabla.match(/<th scope="row"><\/th><td>sin dato<\/td>/g)!.length, 2);
+    const m = crearModelo(op);
+    assert.deepEqual([...m.series[0]!.valores], [120, NaN, 180, NaN, 60]);
+    assert.deepEqual([0, 1, 2, 3, 4].map(m.categoria), ["Ene", "", "Mar", "", "May"]);
   }
 });
