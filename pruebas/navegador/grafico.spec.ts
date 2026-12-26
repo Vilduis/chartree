@@ -222,3 +222,143 @@ test("descarga con el nombre indicado y rechaza otras extensiones", async ({ pag
   }
   await expect(page.evaluate(() => window.grafico.descargar("ventas.gif"))).rejects.toThrow("terminar en .png o .svg");
 });
+
+/** Color calculado de un elemento, como lo ve quien mira la página. */
+const colorVisto = (page: Page, selector: string, propiedad: "fill" | "color" | "backgroundColor") =>
+  page.locator(selector).first().evaluate((el, p) => getComputedStyle(el)[p], propiedad);
+
+for (const pagina of ["light", "dark"] as const)
+  test(`tema.modo manda sobre una página ${pagina}, y «Ver datos» sigue a la página`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: pagina });
+    const { lienzo } = await abrir(page, { tema: { modo: "claro", color: "verde" } });
+    await page.addStyleTag({ content: ":root{color-scheme:light dark}" });
+    const barra = "#g svg path[fill]";
+    const verDatos = await colorVisto(page, "#g summary", "color");
+    // El tono exacto depende del navegador: importa que contraste con la página.
+    const brillo = Number(verDatos.match(/\d+/)![0]);
+    expect(pagina === "light" ? brillo < 40 : brillo > 215).toBe(true);
+    await lienzo.focus();
+    await page.keyboard.press("Home");
+    expect(await colorVisto(page, barra, "fill")).toBe("rgb(0, 138, 23)");
+    const globoClaro = await colorVisto(page, "#g [role=status]", "backgroundColor");
+    expect(globoClaro).toBe("rgb(255, 255, 255)");
+
+    await page.evaluate(() => window.grafico.actualizar({ tema: { modo: "oscuro", color: "verde" } }));
+    expect(await colorVisto(page, barra, "fill")).toBe("rgb(10, 172, 35)");
+    expect(await colorVisto(page, "#g [role=status]", "backgroundColor")).not.toBe(globoClaro);
+    expect(await colorVisto(page, "#g summary", "color")).toBe(verDatos);
+
+    await page.evaluate(() => window.grafico.actualizar({ tema: undefined }));
+    expect(await colorVisto(page, barra, "fill")).toBe(pagina === "light" ? "rgb(37, 125, 224)" : "rgb(51, 140, 237)");
+  });
+
+test("el tema se conserva al exportar a SVG y PNG", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await abrir(page, {
+    y: ["total", "costo"],
+    colores: { costo: "rgb(255, 0, 255)" },
+    tema: { modo: "oscuro", color: "verde", fuente: '"Mi Fuente", serif', texto: "rgb(1, 2, 3)", rejilla: "rgb(4, 5, 6)" },
+  });
+  const { texto, fuente, verdes, magentas } = await page.evaluate(async () => {
+    const texto = await (await window.grafico.exportar("svg")).text();
+    const imagen = await createImageBitmap(await window.grafico.exportar("png", { escala: 1 }));
+    const c = Object.assign(document.createElement("canvas"), { width: imagen.width, height: imagen.height }).getContext("2d")!;
+    c.drawImage(imagen, 0, 0);
+    const p = c.getImageData(0, 0, imagen.width, imagen.height).data;
+    const contar = (r: number, g: number, b: number) => {
+      let n = 0;
+      for (let i = 0; i < p.length; i += 4)
+        if (Math.abs(p[i]! - r) < 6 && Math.abs(p[i + 1]! - g) < 6 && Math.abs(p[i + 2]! - b) < 6) n++;
+      return n;
+    };
+    const raiz = new DOMParser().parseFromString(texto, "image/svg+xml").documentElement;
+    return { texto, fuente: raiz.getAttribute("font-family"), verdes: contar(10, 172, 35), magentas: contar(255, 0, 255) };
+  });
+  expect(fuente).toBe('"Mi Fuente", serif');
+  for (const c of ["rgb(10, 172, 35)", "rgb(255, 0, 255)", "rgb(1, 2, 3)", "rgb(4, 5, 6)"]) expect(texto).toContain(`"${c}"`);
+  expect(texto).not.toMatch(/var\(|light-dark\(/);
+  expect(verdes).toBeGreaterThan(500);
+  expect(magentas).toBeGreaterThan(500);
+});
+
+test("tema.fuente se aplica al globo y a los datos, sin inyectar CSS, y se puede quitar", async ({ page }) => {
+  await abrir(page, { tema: { fuente: "Georgia, serif" } });
+  const fuentes = () =>
+    page.evaluate(() =>
+      ["#g svg", "#g [role=status]", "#g details"].map((s) => getComputedStyle(document.querySelector(s)!).fontFamily));
+  expect(await fuentes()).toEqual(Array(3).fill("Georgia, serif"));
+  await page.evaluate(() => window.grafico.actualizar({ tema: { fuente: "serif;position:fixed" } }));
+  await expect(page.locator("#g [role=status]")).toHaveCSS("position", "absolute");
+  await page.evaluate(() => window.grafico.actualizar({ tema: {} }));
+  for (const f of await fuentes()) expect(f).toMatch(/^system-ui, ?sans-serif$/);
+});
+
+test("verDatos se oculta y vuelve con actualizar", async ({ page }) => {
+  const { lienzo, svg, globo } = await abrir(page, { verDatos: false });
+  const detalles = page.locator("#g details");
+  await expect(detalles).toHaveCount(0);
+  await expect(svg).toHaveAttribute("aria-label", /máximo 180/);
+  await lienzo.focus();
+  await page.keyboard.press("Home");
+  await expect(globo).toContainText("Ene");
+
+  await page.evaluate(() => window.grafico.actualizar({ verDatos: true }));
+  await expect(page.locator("#g > *").last()).toHaveJSProperty("tagName", "DETAILS");
+  await page.getByText("Ver datos").click();
+  await expect(detalles.locator("tbody tr")).toHaveCount(3);
+
+  // Oculto no se rellena, aunque estuviera abierto; al volver muestra los datos actuales.
+  const filas = await page.evaluate(() => {
+    const tabla = document.querySelector("#g details")!;
+    window.grafico.actualizar({ verDatos: false });
+    const ocultas = tabla.querySelectorAll("tr").length;
+    window.grafico.actualizar({ datos: [{ mes: "Abr", total: 5 }] });
+    return [ocultas, tabla.querySelectorAll("tr").length];
+  });
+  expect(filas).toEqual([0, 0]);
+  await expect(detalles).toHaveCount(0);
+  await page.evaluate(() => window.grafico.actualizar({ verDatos: undefined }));
+  await expect(detalles.locator("tbody tr")).toHaveCount(1);
+  await page.evaluate(() => {
+    window.grafico.actualizar({ verDatos: false });
+    window.grafico.destruir();
+  });
+  await expect(page.locator("#g > *")).toHaveCount(0);
+});
+
+test("un error en las opciones nuevas conserva el gráfico y las opciones", async ({ page }) => {
+  const { lienzo, svg, globo } = await abrir(page, { tema: { color: "verde" }, nombres: { total: "Ventas" } });
+  const antes = await svg.innerHTML();
+  const malas: Partial<Opciones<any>>[] = [
+    { tema: { modo: "dark" as never } }, { ejeY: { min: 5, max: 1 } }, { largoEtiqueta: 1 },
+    { formato: { style: "currency" } }, { colores: { total: 5 as never }, datos: [{ mes: "Dic", total: 1 }] },
+  ];
+  for (const mala of malas) {
+    const fallo = await page.evaluate((op) => {
+      try {
+        window.grafico.actualizar(op);
+      } catch {
+        return true;
+      }
+    }, mala);
+    expect(fallo, JSON.stringify(mala)).toBe(true);
+    expect(await svg.innerHTML()).toBe(antes);
+  }
+  await lienzo.focus();
+  await page.keyboard.press("Home");
+  await expect(globo).toContainText("Ene");
+  await expect(globo).toContainText("120 Ventas");
+  await page.evaluate(() => window.grafico.actualizar({ titulo: "Sigue" }));
+  await expect(svg).toContainText("Sigue");
+  expect(await colorVisto(page, "#g svg path[fill]", "fill")).toBe("rgb(0, 138, 23)");
+});
+
+test("`nombres` también cambia el campo de X en el globo de dispersión", async ({ page }) => {
+  const { lienzo, globo } = await abrir(page, {
+    tipo: "dispersion", datos: [{ px: 3, total: 4 }], x: "px", nombres: { px: "Precio", total: "Ventas" },
+  });
+  await lienzo.focus();
+  await page.keyboard.press("Home");
+  await expect(globo).toContainText("Precio: 3");
+  await expect(globo).toContainText("4 Ventas");
+});

@@ -1,7 +1,7 @@
-import { crearModelo, indiceEn, totalDe, valorTexto, type Modelo } from "./modelo.ts";
-import { anclaDe, dibujar, resaltar, tablaDe } from "./svg.ts";
+import { clicEn, crearModelo, indiceEn, totalDe, valorTexto, type Modelo } from "./modelo.ts";
+import { anclaDe, dibujar, resaltar, tablaDe, FUENTE } from "./svg.ts";
 import { aBlob, guardar, type OpcionesExportar } from "./exportar.ts";
-import type { Opciones } from "./tipos.ts";
+import type { Clic, Opciones } from "./tipos.ts";
 
 export interface Grafico<T extends object> {
   /** Cambia solo las opciones indicadas y vuelve a dibujar. */
@@ -51,7 +51,7 @@ export function crearGrafico<T extends object>(
 
   const llenarTabla = () => {
     // La tabla solo ocupa memoria mientras está abierta.
-    tabla.innerHTML = detalles.open ? tablaDe(m, op.x) : "";
+    tabla.innerHTML = detalles.open && op.verDatos !== false ? tablaDe(m) : "";
   };
 
   function ocultar() {
@@ -70,7 +70,7 @@ export function crearGrafico<T extends object>(
     const porcion = m.porciones?.[i];
     // En dispersión un número suelto no dice qué es: se antepone el nombre del campo.
     titulo.textContent = porcion ? porcion.nombre
-      : m.tipo === "dispersion" ? `${op.x}: ${m.categoria(i)}`
+      : m.tipo === "dispersion" ? `${m.nombreX}: ${m.categoria(i)}`
       : m.categoria(i);
     globo.replaceChildren(titulo);
     const fila = (color: string, valor: string, texto: string) => {
@@ -106,31 +106,65 @@ export function crearGrafico<T extends object>(
     globo.style.transform = `translate(${Math.max(0, izquierda)}px,${arriba}px)`;
   }
 
+  function avisar(i: number, s?: number) {
+    const porcion = m.porciones?.[i];
+    const fila = porcion ? porcion.i : i;
+    const serie = porcion ? m.series[0] : s === undefined ? undefined : m.series[s];
+    const valor = porcion ? porcion.valor : serie?.valores[i];
+    const clic: Clic<T> = { categoria: porcion ? porcion.nombre : m.categoria(i) };
+    if (fila !== undefined) clic.fila = m.filas[fila] as T;
+    if (serie) {
+      if (fila !== undefined) clic.campo = serie.campo;
+      clic.serie = serie.nombre;
+    }
+    if (valor !== undefined && !Number.isNaN(valor)) clic.valor = valor;
+    try {
+      op.alHacerClic?.(clic);
+    } catch (error) {
+      reportError(error); // se ve como cualquier error, sin interrumpir al gráfico
+    }
+  }
+
   const medir = () => {
     const css = getComputedStyle(raiz);
     return Math.round(raiz.clientWidth - (parseFloat(css.paddingLeft) || 0) - (parseFloat(css.paddingRight) || 0));
   };
 
   function render() {
-    m = crearModelo({ ...op, ancho: Math.max(0, medir()) || op.ancho || 640 });
-    dibujo.innerHTML = dibujar(m, op.descripcion);
+    const nuevo = crearModelo({ ...op, ancho: Math.max(0, medir()) || op.ancho || 640 });
+    dibujo.innerHTML = dibujar(nuevo, op.descripcion);
+    m = nuevo; // solo si nada falló: el modelo siempre corresponde a lo dibujado
+    // «Ver datos» queda fuera de `lienzo`: se lee sobre la página y sigue el modo de ella.
+    lienzo.style.colorScheme = m.esquema;
+    for (const { style } of [globo, detalles]) {
+      style.fontFamily = FUENTE; // si la del tema no es válida, el navegador la ignora
+      if (m.tema.fuente) style.fontFamily = m.tema.fuente;
+    }
     const svg = dibujo.firstElementChild as SVGSVGElement;
     svg.style.display = "block";
     marca = document.createElementNS("http://www.w3.org/2000/svg", "g");
     marca.setAttribute("data-marca", "");
     svg.append(marca);
-    lienzo.setAttribute("aria-label", `${m.titulo || "Gráfico"}. Usa las flechas para recorrer los valores`);
+    const elegir = op.alHacerClic ? " y Enter para elegir" : "";
+    lienzo.setAttribute("aria-label", `${m.titulo || "Gráfico"}. Usa las flechas para recorrer los valores${elegir}`);
+    lienzo.style.cursor = "";
     ocultar();
     llenarTabla();
+    if (op.verDatos === false) detalles.remove();
+    else if (!detalles.parentNode) lienzo.after(detalles);
   }
 
   render(); // si las opciones son inválidas, falla antes de tocar la página
-  raiz.replaceChildren(lienzo, detalles);
+  raiz.replaceChildren(lienzo, ...(op.verDatos === false ? [] : [detalles]));
+
+  const posicion = (e: MouseEvent): [number, number] => {
+    const caja = lienzo.getBoundingClientRect();
+    return [e.clientX - caja.left, e.clientY - caja.top];
+  };
 
   const apuntar = (e: PointerEvent) => {
-    const caja = lienzo.getBoundingClientRect();
-    const x = e.clientX - caja.left;
-    const y = e.clientY - caja.top;
+    const [x, y] = posicion(e);
+    lienzo.style.cursor = op.alHacerClic && clicEn(m, x, y) ? "pointer" : "";
     const i = indiceEn(m, x, y);
     mostrar(i, false);
     if (i < 0) return;
@@ -140,10 +174,23 @@ export function crearGrafico<T extends object>(
   };
   lienzo.addEventListener("pointermove", apuntar);
   lienzo.addEventListener("pointerdown", apuntar);
+  // `click` llega una sola vez con ratón o dedo, y no al desplazar la página.
+  lienzo.addEventListener("click", (e) => {
+    if (!op.alHacerClic) return;
+    const elegido = clicEn(m, ...posicion(e));
+    if (elegido) avisar(elegido.i, elegido.s);
+  });
   lienzo.addEventListener("pointerleave", ocultar);
   lienzo.addEventListener("blur", ocultar);
   lienzo.addEventListener("keydown", (e) => {
     if (e.key === "Escape") return ocultar();
+    if (e.key === "Enter" || e.key === " ") {
+      if (activo < 0 || !op.alHacerClic) return;
+      e.preventDefault(); // Espacio no debe desplazar la página
+      // Con varias series no se sabe cuál se quiere elegir.
+      if (!e.repeat) avisar(activo, m.series.length === 1 ? 0 : undefined);
+      return;
+    }
     const fin = m.items - 1;
     // Arriba y abajo solo en horizontal: en el resto deben seguir desplazando la página.
     const tecla = m.horizontal

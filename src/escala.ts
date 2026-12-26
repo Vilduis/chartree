@@ -33,3 +33,33 @@ export function crearEscala(min: number, max: number, cantidad: number, conCero 
   for (let i = desde; i <= hasta; i++) marcas.push(Number((i * paso).toPrecision(15)));
   return { min: marcas[0]!, max: marcas[marcas.length - 1]!, paso, marcas };
 }
+
+/**
+ * Escala con los límites pedidos, exactos y con marcas redondas dentro.
+ * Un límite que dejaría fuera un dato (o el cero, si hace falta) no se aplica.
+ */
+export function crearEscalaFija(
+  min: number, max: number, cantidad: number, conCero: boolean, limites: { min?: number; max?: number },
+): Escala {
+  if (min > max) min = max = conCero ? 0 : (limites.min ?? limites.max ?? 0); // sin ningún dato válido
+  if (conCero) {
+    min = Math.min(0, min);
+    max = Math.max(0, max);
+  }
+  const fijoMin = limites.min !== undefined && limites.min <= min;
+  const fijoMax = limites.max !== undefined && limites.max >= max;
+  if (fijoMin) min = limites.min!;
+  if (fijoMax) max = limites.max!;
+  // Con el máximo fijo solo se puede abrir el rango hacia abajo.
+  if (fijoMax && min === max) min -= Math.abs(min) * 0.1 || 1;
+
+  // Al recortar pueden quedar pocas marcas: se prueban pasos menores.
+  for (let c = cantidad; ; c++) {
+    const redonda = crearEscala(min, max, c, false);
+    const desde = fijoMin ? min : redonda.min;
+    const hasta = fijoMax ? max : redonda.max;
+    const marcas = redonda.marcas.filter((v) => v >= desde && v <= hasta);
+    if (marcas.length > 1) return { min: desde, max: hasta, paso: redonda.paso, marcas };
+    if (c > cantidad + 10) return { min: desde, max: hasta, paso: hasta - desde, marcas: [desde, hasta] };
+  }
+}

@@ -1,9 +1,11 @@
 import {
   anchoTexto, cadaEtiqueta, circuloDe, columnaX, crearModelo, etiquetasX, fraccionX, grupoDe, masExtrema,
-  recortar, valorTexto, MAX_CATEGORIA,
+  grosorApilada, medidasBarras, recortar, tinta, valorTexto, MAX_CATEGORIA,
   type Modelo, type Porcion,
 } from "./modelo.ts";
 import type { Opciones } from "./tipos.ts";
+
+export const FUENTE = "system-ui,sans-serif";
 
 const ENTIDADES: Record<string, string> = {
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -12,10 +14,13 @@ const escapar = (t: string): string => t.replace(/[&<>"']/g, (c) => ENTIDADES[c]
 
 const r1 = (n: number): number => Math.round(n * 10) / 10;
 
-const TINTA = "var(--chartree-texto,light-dark(#191919,#efefef))";
-const TINTA2 = "var(--chartree-texto-2,light-dark(#666,#9c9c9c))";
-const REJILLA = "var(--chartree-rejilla,light-dark(#e7e7e7,#303030))";
-const EJE = "var(--chartree-eje,light-dark(#c2c2c2,#474747))";
+/** Colores que no son de los datos, listos para un atributo. Los del tema ganan a las variables CSS. */
+const tintasDe = ({ tema, fijo }: Modelo) => ({
+  texto: escapar(tema.texto || tinta(fijo, "texto", "#191919", "#efefef")),
+  texto2: escapar(tema.texto2 || tinta(fijo, "texto-2", "#666", "#9c9c9c")),
+  rejilla: escapar(tema.rejilla || tinta(fijo, "rejilla", "#e7e7e7", "#303030")),
+  eje: escapar(tema.eje || tinta(fijo, "eje", "#c2c2c2", "#474747")),
+});
 
 /** Píxel del cero y píxeles por unidad (negativo en vertical: y crece hacia abajo). */
 function ejeValor(m: Modelo): [cero: number, k: number] {
@@ -46,10 +51,12 @@ function barra(
 const ejeCategoria = ({ horizontal, x, y, w, h, n }: Modelo) =>
   horizontal ? ([h, y, h / n] as const) : ([w, x, w / n] as const);
 
-/** Todas las barras de una serie en un solo trazado, haya 10 o 100.000. */
-function trazarBarras(m: Modelo, s: number): string {
+/**
+ * Todas las barras de una serie en un solo trazado, haya 10 o 100.000.
+ * `lugar` es su posición entre las `total` series de barras.
+ */
+function trazarBarras(m: Modelo, s: number, lugar: number, total: number): string {
   const { valores } = m.series[s]!;
-  const total = m.series.length;
   const [largo, origen, banda] = ejeCategoria(m);
   const [cero, k] = ejeValor(m);
   let d = "";
@@ -74,13 +81,11 @@ function trazarBarras(m: Modelo, s: number): string {
     return d;
   }
 
-  const sep = banda / total >= 6 ? 2 : 0;
-  const util = Math.min(banda * (banda >= 4 ? 0.8 : 1), total * 24 + (total - 1) * sep);
-  const w = (util - (total - 1) * sep) / total;
+  const { sep, util, grosor: w } = medidasBarras(banda, total);
   for (let i = 0; i < m.n; i++) {
     const v = valores[i]!;
     if (!v) continue; // cero o sin dato
-    const a = r1(origen + banda * i + (banda - util) / 2 + s * (w + sep));
+    const a = r1(origen + banda * i + (banda - util) / 2 + lugar * (w + sep));
     d += barra(m.horizontal, a, r1(a + w), w, r1(cero), r1(cero + v * k));
   }
   return d;
@@ -90,7 +95,7 @@ function trazarBarras(m: Modelo, s: number): string {
 function trazarApiladas(m: Modelo): string[] {
   const [largo, origen, banda] = ejeCategoria(m);
   const denso = banda < 1;
-  const grosor = denso ? 1 : Math.min(banda * (banda >= 4 ? 0.8 : 1), 24);
+  const grosor = grosorApilada(banda);
   const [cero, k] = ejeValor(m);
   const trazos = m.series.map(() => "");
 
@@ -245,9 +250,14 @@ export function resaltar(m: Modelo, i: number): string {
     return `<path d="M${m.x} ${r1(m.y + alto * i)}h${r1(m.w)}v${r1(Math.max(1, alto))}H${m.x}z" fill="CanvasText" fill-opacity=".08"/>`;
   }
   if (m.tipo === "barras")
-    return `<path d="M${r1(m.x + banda * i)} ${m.y}h${r1(Math.max(1, banda))}v${m.h}H${r1(m.x + banda * i)}z" fill="CanvasText" fill-opacity=".08"/>`;
-  let o = m.tipo === "dispersion" ? "" : `<path d="M${xDe(m, i)} ${m.y}v${m.h}" stroke="${EJE}"/>`;
-  for (const s of m.series) {
+    return `<path d="M${r1(m.x + banda * i)} ${m.y}h${r1(Math.max(1, banda))}v${m.h}H${r1(m.x + banda * i)}z" fill="CanvasText" fill-opacity=".08"/>` + circulos(m, i, m.series.filter((s) => s.linea));
+  const guia = m.tipo === "dispersion" ? "" : `<path d="M${xDe(m, i)} ${m.y}v${m.h}" stroke="${tintasDe(m).eje}"/>`;
+  return guia + circulos(m, i, m.series);
+}
+
+function circulos(m: Modelo, i: number, series: Modelo["series"]): string {
+  let o = "";
+  for (const s of series) {
     const v = s.valores[i]!;
     if (!Number.isNaN(v))
       o += `<circle cx="${xDe(m, i)}" cy="${yDe(m, v)}" r="5" fill="${escapar(s.color)}" stroke="Canvas" stroke-width="2"/>`;
@@ -305,7 +315,8 @@ function resumir(m: Modelo): string {
     ? m.series.reduce((t, s) => t + s.valores.reduce((c, v) => c + (Number.isNaN(v) ? 0 : 1), 0), 0)
     : m.n;
   const unidad = m.continuo ? (cuantos === 1 ? "punto" : "puntos") : cuantos === 1 ? "categoría" : "categorías";
-  const partes = [m.titulo || NOMBRES[m.tipo], `${cuantos} ${unidad}`];
+  const nombre = m.series.some((s) => s.linea) ? "Gráfico de barras y líneas" : NOMBRES[m.tipo];
+  const partes = [m.titulo || nombre, `${cuantos} ${unidad}`];
   for (const s of m.series) {
     let a = -1;
     let b = -1;
@@ -321,17 +332,20 @@ function resumir(m: Modelo): string {
         : `${s.nombre}: máximo ${m.formato(s.valores[a]!)} en ${m.categoria(a)}, mínimo ${m.formato(s.valores[b]!)} en ${m.categoria(b)}`,
     );
   }
+  for (const r of m.referencias)
+    partes.push(`Referencia${r.texto && ` ${r.texto}`}: ${m.formato(r.valor)}`);
   return partes.join(". ") + ".";
 }
 
 /** Rejilla vertical con las marcas de valor debajo. */
 function ejeHorizontal(m: Modelo): string {
+  const { rejilla, eje } = tintasDe(m);
   const [cero, k] = ejeValor(m);
   let o = "";
   let libre = -Infinity;
   for (const v of m.escala.marcas) {
     const x = r1(cero + v * k);
-    o += `<path d="M${x} ${m.y}v${m.h}" stroke="${v ? REJILLA : EJE}"/>`;
+    o += `<path d="M${x} ${m.y}v${m.h}" stroke="${v ? rejilla : eje}"/>`;
     const t = m.formatoEje(v);
     const medio = anchoTexto(t) / 2;
     const centro = Math.min(m.ancho - medio, Math.max(medio, x));
@@ -344,20 +358,81 @@ function ejeHorizontal(m: Modelo): string {
 
 function etiquetasIzquierda(m: Modelo): string {
   const banda = m.h / m.n;
-  const max = Math.min(MAX_CATEGORIA, Math.floor((m.x - 8) / anchoTexto("0")));
+  const max = Math.min(m.largoEtiqueta, Math.floor((m.x - 8) / anchoTexto("0")));
   let o = "";
   for (let i = 0, cada = cadaEtiqueta(m); i < m.n; i += cada)
     o += `<text x="${m.x - 8}" y="${r1(m.y + banda * (i + 0.5) + 4)}" text-anchor="end">${escapar(recortar(m.categoria(i), max))}</text>`;
   return o;
 }
 
+interface Caja {
+  x: number;
+  y: number;
+  ancho: number;
+  ancla: "start" | "middle" | "end";
+}
+
+const ALTO_ROTULO = 14;
+
+/** Líneas discontinuas de las referencias y sus textos, sin solaparlos ni salir del SVG. */
+function trazarReferencias(m: Modelo): string {
+  const { texto2 } = tintasDe(m);
+  const [cero, k] = ejeValor(m);
+  const h = m.horizontal;
+  const posiciones = m.referencias.map((r) => r1(cero + r.valor * k));
+  const colores = m.referencias.map((r) => (r.color ? escapar(r.color) : texto2));
+  let o = "";
+  posiciones.forEach((p, i) => {
+    o += `<path d="${h ? `M${p} ${m.y}v${m.h}` : `M${m.x} ${p}H${r1(m.x + m.w)}`}" fill="none" stroke="${colores[i]}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  });
+  const fondo = m.fijo === undefined ? "Canvas" : m.fijo ? "#121212" : "#fff";
+  const arriba = Math.max(0, m.y - 16);
+  const abajo = m.y + m.h;
+  const puestas: Caja[] = [];
+  m.referencias.forEach(({ texto }, i) => {
+    if (!texto) return;
+    const p = posiciones[i]!;
+    // Sitio a lo ancho: toda el área o, junto a una línea vertical, el lado más amplio.
+    const libre = h ? Math.max(p - m.x, m.ancho - p) - 3 : m.w;
+    const t = recortar(texto, Math.floor((libre - 6) / anchoTexto("0")));
+    const ancho = anchoTexto(t) + 6;
+    const cajas: Caja[] = [];
+    if (h) {
+      // Primero sobre el área, donde no tapa barras; después, bajando dentro de ella.
+      for (let y = m.y - 13; y + ALTO_ROTULO <= abajo; y += y < m.y ? 14 : 16)
+        cajas.push({ x: p + 3, y, ancho, ancla: "start" }, { x: p - 3 - ancho, y, ancho, ancla: "end" });
+    } else
+      for (const [x, ancla] of [[m.x + m.w - ancho, "end"], [m.x, "start"], [m.x + (m.w - ancho) / 2, "middle"]] as const)
+        for (const y of [p - 15, p + 3]) cajas.push({ x, y, ancho, ancla });
+
+    const caben = cajas.filter((c) =>
+      c.y >= arriba && c.y + ALTO_ROTULO <= abajo && c.x >= (h ? m.x : 0) && c.x + c.ancho <= m.ancho &&
+      !puestas.some((q) =>
+        c.x < q.x + q.ancho + 2 && q.x < c.x + c.ancho + 2 && c.y < q.y + ALTO_ROTULO && q.y < c.y + ALTO_ROTULO));
+    const cruza = (c: Caja) => posiciones.some(
+      (q, j) => j !== i && (h ? q > c.x && q < c.x + c.ancho : q > c.y && q < c.y + ALTO_ROTULO));
+    // Mejor donde no tape otra línea; si no cabe en ningún sitio, se omite el texto y queda la línea.
+    const c = caben.find((c) => !cruza(c)) ?? caben[0];
+    if (!c) return;
+    puestas.push(c);
+    // El ancho es aproximado: anclar al lado de la caja deja el texto pegado a su borde.
+    const x = r1(c.ancla === "start" ? c.x + 3 : c.ancla === "end" ? c.x + c.ancho - 3 : c.x + c.ancho / 2);
+    o +=
+      `<text x="${x}" y="${r1(c.y + 11)}" text-anchor="${c.ancla}" fill="${colores[i]}" ` +
+      `stroke="${fondo}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${escapar(t)}</text>`;
+  });
+  return o;
+}
+
 export function dibujar(m: Modelo, descripcion?: string): string {
   const k = m.h / (m.escala.max - m.escala.min);
+  const { texto, texto2, rejilla, eje } = tintasDe(m);
   let o =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${m.ancho} ${m.alto}" width="100%" role="img" ` +
-    `aria-label="${escapar(descripcion ?? resumir(m))}" font-family="system-ui,sans-serif" font-size="12" fill="${TINTA2}">`;
+    `aria-label="${escapar(descripcion ?? resumir(m))}" font-family="${escapar(m.tema.fuente || FUENTE)}" font-size="12" fill="${texto2}"` +
+    (m.esquema && ` style="color-scheme:${m.esquema}"`) + ">";
   if (m.titulo)
-    o += `<text y="15" font-size="15" font-weight="600" fill="${TINTA}">${escapar(recortar(m.titulo, Math.floor(m.ancho / 8.5)))}</text>`;
+    o += `<text y="15" font-size="15" font-weight="600" fill="${texto}">${escapar(recortar(m.titulo, Math.floor(m.ancho / 8.5)))}</text>`;
   for (const l of m.leyenda)
     o += `<rect x="${r1(l.x)}" y="${l.y}" width="10" height="10" rx="2" fill="${escapar(l.color)}"/><text x="${r1(l.x + 16)}" y="${l.y + 9}">${escapar(l.texto)}</text>`;
 
@@ -370,7 +445,7 @@ export function dibujar(m: Modelo, descripcion?: string): string {
     const total = m.formato(Number(m.porciones.reduce((t, p) => t + p.valor, 0).toPrecision(12)));
     if (hueco > 28 && total.length * 11.5 < hueco * 1.8)
       o +=
-        `<text x="${r1(cx)}" y="${r1(cy + 3)}" text-anchor="middle" font-size="20" font-weight="600" fill="${TINTA}">${escapar(total)}</text>` +
+        `<text x="${r1(cx)}" y="${r1(cy + 3)}" text-anchor="middle" font-size="20" font-weight="600" fill="${texto}">${escapar(total)}</text>` +
         `<text x="${r1(cx)}" y="${r1(cy + 20)}" text-anchor="middle">Total</text>`;
     return o + "</svg>";
   }
@@ -379,20 +454,24 @@ export function dibujar(m: Modelo, descripcion?: string): string {
   else for (const v of m.escala.marcas) {
     const y = r1(m.y + (m.escala.max - v) * k);
     o +=
-      `<path d="M${m.x} ${y}H${r1(m.x + m.w)}" stroke="${v ? REJILLA : EJE}"/>` +
+      `<path d="M${m.x} ${y}H${r1(m.x + m.w)}" stroke="${v ? rejilla : eje}"/>` +
       `<text x="${m.x - 8}" y="${r1(y + 4)}" text-anchor="end">${escapar(m.formatoEje(v))}</text>`;
   }
   if (m.tipo === "dispersion")
     for (const { valor } of m.continuo!.marcas) {
       const x = r1(m.x + m.w * fraccionX(m.continuo!, valor));
-      o += `<path d="M${x} ${m.y}v${m.h}" stroke="${REJILLA}"/>`;
+      o += `<path d="M${x} ${m.y}v${m.h}" stroke="${rejilla}"/>`;
     }
 
   const apiladas = m.apilado ? trazarApiladas(m) : undefined;
-  m.series.forEach((s, i) => {
+  const barras = m.series.filter((s) => !s.linea);
+  // En un combinado, las líneas se dibujan después para quedar encima.
+  const orden = [...m.series].sort((a, b) => Number(a.linea) - Number(b.linea));
+  orden.forEach((s) => {
+    const i = m.series.indexOf(s);
     const color = escapar(s.color);
-    if (m.tipo === "barras") {
-      o += `<path fill="${color}" d="${apiladas?.[i] ?? trazarBarras(m, i)}"/>`;
+    if (m.tipo === "barras" && !s.linea) {
+      o += `<path fill="${color}" d="${apiladas?.[i] ?? trazarBarras(m, i, barras.indexOf(s), barras.length)}"/>`;
       return;
     }
     if (m.tipo === "dispersion") {
@@ -406,6 +485,8 @@ export function dibujar(m: Modelo, descripcion?: string): string {
     o += "</g>";
   });
 
+  if (m.referencias.length) o += trazarReferencias(m);
+
   if (m.horizontal) return o + etiquetasIzquierda(m) + "</svg>";
 
   if (m.continuo) {
@@ -415,28 +496,44 @@ export function dibujar(m: Modelo, descripcion?: string): string {
   }
 
   const banda = m.w / m.n;
+  const max = Math.min(m.largoEtiqueta, Math.floor(m.ancho / anchoTexto("0")));
   let largo = 1;
-  for (let i = 0; i < m.n && largo < MAX_CATEGORIA; i++) largo = Math.max(largo, m.categoria(i).length);
-  const cada = Math.ceil((anchoTexto("0".repeat(Math.min(MAX_CATEGORIA, largo))) + 10) / banda);
+  for (let i = 0; i < m.n && largo < max; i++) largo = Math.max(largo, m.categoria(i).length);
+  const mayor = anchoTexto("0".repeat(Math.min(max, largo)));
+  // Centrada en su categoría, pero sin salirse del SVG.
+  const centro = (i: number, medio: number) =>
+    Math.min(m.ancho - medio, Math.max(medio, m.x + banda * (i + 0.5)));
+  let cada = Math.ceil((mayor + 10) / banda);
+  if (max > MAX_CATEGORIA) {
+    // Las etiquetas largas de los extremos se corren hacia dentro y podrían pisar a su vecina.
+    const libre = (a: number, b: number) => centro(b, mayor / 2) - centro(a, mayor / 2) >= mayor + 10;
+    const ultima = () => Math.floor((m.n - 1) / cada) * cada;
+    while (cada < m.n && !(libre(0, cada) && libre(ultima() - cada, ultima()))) cada++;
+  }
   for (let i = 0; i < m.n; i += cada) {
-    const t = recortar(m.categoria(i), MAX_CATEGORIA);
-    const medio = anchoTexto(t) / 2;
-    const x = Math.min(m.ancho - medio, Math.max(medio, m.x + banda * (i + 0.5)));
+    const t = recortar(m.categoria(i), max);
+    const x = centro(i, anchoTexto(t) / 2);
     o += `<text x="${r1(x)}" y="${m.alto - 8}" text-anchor="middle">${escapar(t)}</text>`;
   }
   return o + "</svg>";
 }
 
+export interface OpcionesSVG {
+  /** Colores literales, sin variables CSS ni `light-dark()`: para PDF, correo o editores. */
+  coloresFijos?: boolean;
+}
+
 /** Genera el SVG como texto. No usa el DOM: sirve en servidor. */
-export const generarSVG = <T extends object>(op: Opciones<T>): string =>
-  dibujar(crearModelo(op), op.descripcion);
+// `number` deja que `lista.map(generarSVG)` siga compilando: `map` pasa el índice como segundo argumento.
+export const generarSVG = <T extends object>(op: Opciones<T>, extra?: OpcionesSVG | number): string =>
+  dibujar(crearModelo(op, typeof extra === "object" && extra?.coloresFijos === true), op.descripcion);
 
 const MAX_FILAS = 1000;
 
-export function tablaDe(m: Modelo, campoX: string): string {
+export function tablaDe(m: Modelo): string {
   const filas = Math.min(m.n, MAX_FILAS);
   const nota = m.n > filas ? ` (primeras ${filas} de ${m.n} filas)` : "";
-  let o = `<table><caption>${escapar((m.titulo || "Datos") + nota)}</caption><thead><tr><th scope="col">${escapar(campoX)}</th>`;
+  let o = `<table><caption>${escapar((m.titulo || "Datos") + nota)}</caption><thead><tr><th scope="col">${escapar(m.nombreX)}</th>`;
   for (const s of m.series) o += `<th scope="col">${escapar(s.nombre)}</th>`;
   o += "</tr></thead><tbody>";
   for (let i = 0; i < filas; i++) {
@@ -449,4 +546,4 @@ export function tablaDe(m: Modelo, campoX: string): string {
 
 /** Genera la tabla HTML equivalente al gráfico (máximo 1000 filas). */
 export const generarTabla = <T extends object>(op: Opciones<T>): string =>
-  tablaDe(crearModelo(op), op.x);
+  tablaDe(crearModelo(op));
