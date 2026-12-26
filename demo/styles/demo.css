@@ -1,0 +1,88 @@
+body {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 40px) 64px;
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 24px;
+  border-bottom: 3px solid var(--acento);
+}
+
+.cabecera p { max-width: 52ch; color: var(--texto-suave); }
+.selector { display: flex; flex-wrap: wrap; gap: 16px; }
+.selector label { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
+
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 12px 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+section { margin-top: 48px; scroll-margin-top: 16px; }
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 40px 48px;
+  align-items: start;
+}
+
+.ejemplo {
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--linea);
+}
+
+.ancho { grid-column: 1 / -1; }
+.nota { margin-bottom: 16px; color: var(--texto-suave); font-size: 0.875rem; }
+
+.lienzos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 24px 48px;
+  align-items: start;
+}
+
+.lienzos > div { min-width: 0; }
+.acciones { display: flex; gap: 8px; margin: 12px 0 8px; }
+.codigo > summary { padding: 4px 0; font-size: 0.875rem; }
+.codigo > button { margin: 8px 0; }
+
+pre {
+  max-height: 320px;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--superficie);
+  font: 0.8125rem/1.6 ui-monospace, Consolas, monospace;
+  tab-size: 2;
+}
+
+#pdf .nota { max-width: 65ch; }
+.principal { border: 2px solid var(--acento); font-weight: 600; }
+.estado { min-height: 1.55em; margin: 8px 0; max-width: 65ch; }
+
+.mensaje {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  max-width: calc(100% - 32px);
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: var(--texto);
+  color: var(--fondo);
+  font-size: 0.875rem;
+}
+
+.mensaje:empty { padding: 0; }

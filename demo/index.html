@@ -2,105 +2,54 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Chartree: demo</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px;
-         background: light-dark(#fff, #191919); color: light-dark(#191919, #efefef); }
-  section { margin: 0 0 40px; }
-  h1 { font-size: 24px; }
-  table { border-collapse: collapse; }
-  th, td { padding: 2px 12px 2px 0; text-align: left; }
-  td { text-align: right; font-variant-numeric: tabular-nums; }
-</style>
+<title>Chartree: ejemplos en vivo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/demo.css">
+<script type="module" src="scripts/main.js"></script>
 </head>
 <body>
-<h1>Chartree</h1>
-<section id="ventas"></section>
-<section id="grupos"></section>
-<section id="balance"></section>
-<section id="apilado"></section>
-<section id="horizontal"></section>
-<section id="horizontal-apilado"></section>
-<section id="lineas"></section>
-<section id="area"></section>
-<section id="circular"></section>
-<section id="dona"></section>
-<section id="fechas"></section>
-<section id="area-fechas"></section>
-<section id="dispersion"></section>
-<section id="masivo"></section>
-<section id="masivo2"></section>
-<!-- Requiere `npm run build`. Se puede abrir con doble clic. -->
-<script src="../dist/chartree.global.js"></script>
-<script>
-  const { crearGrafico } = Chartree;
-  const meses = ["Ene", "Feb", "Mar", "Abr", "May", "Jun"];
-  crearGrafico("#ventas", {
-    tipo: "barras", titulo: "Ventas por mes (datos de ejemplo)", x: "mes", y: "total",
-    datos: [120, 180, 240, 160, 210, 290].map((total, i) => ({ mes: meses[i], total })),
-  });
-  crearGrafico("#grupos", {
-    tipo: "barras", titulo: "Pedidos por canal (datos de ejemplo)", x: "mes", y: ["Web", "Tienda", "Teléfono"],
-    datos: meses.map((mes, i) => ({ mes, Web: 12000 + i * 2500, Tienda: 15000 - i * 900, Teléfono: i === 2 ? null : 4000 + i * 300 })),
-  });
-  crearGrafico("#balance", {
-    tipo: "barras", titulo: "Balance mensual (datos de ejemplo)", x: "mes", y: "balance",
-    datos: [40, -25, 60, -10, 35, 80].map((balance, i) => ({ mes: meses[i], balance })),
-    formato: (v) => v.toLocaleString("es", { style: "currency", currency: "USD", maximumFractionDigits: 0 }),
-  });
-  crearGrafico("#apilado", {
-    tipo: "barras", apilado: true, titulo: "Pedidos apilados por canal (datos de ejemplo)", x: "mes", y: ["Web", "Tienda", "Teléfono"],
-    datos: meses.map((mes, i) => ({ mes, Web: 120 + i * 25, Tienda: 150 - i * 9, Teléfono: i === 2 ? null : 40 + i * 3 })),
-  });
-  const productos = ["Silla ergonómica de oficina", "Escritorio regulable en altura", "Monitor de 27 pulgadas", "Teclado mecánico inalámbrico", "Lámpara de escritorio LED", "Auriculares con cancelación de ruido"];
-  crearGrafico("#horizontal", {
-    tipo: "barras", horizontal: true, titulo: "Unidades por producto (datos de ejemplo)", x: "producto", y: "unidades",
-    datos: [420, 310, 275, 190, 140, 95].map((unidades, i) => ({ producto: productos[i], unidades })),
-  });
-  crearGrafico("#horizontal-apilado", {
-    tipo: "barras", horizontal: true, apilado: true, titulo: "Ventas y devoluciones (datos de ejemplo)",
-    x: "producto", y: ["Tienda", "Web", "Devoluciones"],
-    datos: productos.map((producto, i) => ({ producto, Tienda: 200 - i * 25, Web: 90 + i * 12, Devoluciones: i === 1 ? 0 : -15 - i * 8 })),
-  });
-  crearGrafico("#lineas", {
-    tipo: "lineas", titulo: "Visitas por canal (datos de ejemplo)", x: "mes", y: ["Buscador", "Redes"],
-    datos: meses.map((mes, i) => ({ mes, Buscador: [820, 932, 901, 1034, 1290, 1330][i], Redes: [620, 580, 710, null, 890, 760][i] })),
-  });
-  crearGrafico("#area", {
-    tipo: "area", titulo: "Usuarios activos (datos de ejemplo)", x: "mes", y: "usuarios",
-    datos: [300, 420, 390, 560, 610, 740].map((usuarios, i) => ({ mes: meses[i], usuarios })),
-  });
-  const gastos = [["Nómina", 45], ["Alquiler", 20], ["Marketing", 15], ["Software", 12], ["Otros gastos", 8]]
-    .map(([rubro, monto]) => ({ rubro, monto }));
-  crearGrafico("#circular", { tipo: "circular", titulo: "Gastos por rubro (datos de ejemplo)", datos: gastos, x: "rubro", y: "monto" });
-  crearGrafico("#dona", { tipo: "dona", titulo: "Gastos por rubro, en dona (datos de ejemplo)", datos: gastos, x: "rubro", y: "monto" });
-  const dias = ["2026-01-05", "2026-01-09", "2026-01-28", "2026-02-02", "2026-03-20", "2026-04-01", "2026-06-15"];
-  crearGrafico("#fechas", {
-    tipo: "lineas", ejeX: "fecha", titulo: "Pedidos en días irregulares (datos de ejemplo)", x: "dia", y: "pedidos",
-    datos: [32, 45, 38, 61, 55, 72, 68].map((pedidos, i) => ({ dia: dias[i], pedidos })),
-  });
-  crearGrafico("#area-fechas", {
-    tipo: "area", titulo: "Descargas acumuladas (datos de ejemplo)", x: "dia", y: "descargas",
-    datos: [120, 260, 610, 700, 1350, 1520, 2400].map((descargas, i) => ({ dia: new Date(dias[i] + "T00:00"), descargas })),
-  });
-  crearGrafico("#dispersion", {
-    tipo: "dispersion", titulo: "Precio y ventas (datos de ejemplo)", x: "precio", y: ["Tienda", "Web"],
-    datos: Array.from({ length: 60 }, (_, i) => {
-      const precio = 10 + ((i * 37) % 90);
-      return { precio, Tienda: 200 - precio + ((i * 53) % 41), Web: 150 - precio / 2 + ((i * 29) % 31) };
-    }),
-  });
-  crearGrafico("#masivo2", {
-    tipo: "lineas", titulo: "Línea de 100.000 puntos (datos simulados)", x: "n", y: "valor",
-    datos: Array.from({ length: 100000 }, (_, i) => ({ n: i, valor: 500 + 40 * Math.sin(i / 9000) + (i * 7919 % 13) })),
-  });
-  crearGrafico("#masivo", {
-    tipo: "barras", titulo: "100.000 barras (datos simulados)", x: "n", y: "valor",
-    datos: Array.from({ length: 100000 }, (_, i) => ({ n: i, valor: 50 + 40 * Math.sin(i / 9000) + (i * 7919 % 13) })),
-  });
-</script>
+<header class="cabecera">
+  <div>
+    <h1>Chartree</h1>
+    <p>Gráficos SVG ligeros, accesibles y sin dependencias. Todos los datos son de ejemplo.</p>
+  </div>
+  <div class="selector" role="group" aria-label="Tema">
+    <label for="modo">Modo
+      <select id="modo">
+        <option value="auto">Automático</option>
+        <option value="claro">Claro</option>
+        <option value="oscuro">Oscuro</option>
+      </select>
+    </label>
+    <label for="color">Color
+      <select id="color">
+        <option value="azul">Azul</option>
+        <option value="verde">Verde</option>
+        <option value="rojo">Rojo</option>
+        <option value="morado">Morado</option>
+        <option value="naranja">Naranja</option>
+      </select>
+    </label>
+  </div>
+</header>
+<nav aria-label="Secciones">
+  <ul id="indice">
+    <li><a href="#pdf">Informe en PDF</a></li>
+    <li><a href="prueba-pokeapi.html">Datos de PokéAPI</a></li>
+  </ul>
+</nav>
+<main>
+  <div id="ejemplos"></div>
+  <section id="pdf">
+    <h2>Informe en PDF</h2>
+    <p class="nota">Título, tabla y dos gráficos vectoriales con <a href="https://github.com/Vilduis/sanpdf">SanPDF</a>, en el color elegido. El papel es blanco, así que los gráficos van en modo claro.</p>
+    <button type="button" id="descargar-pdf" class="principal">Descargar PDF</button>
+    <p id="estado-pdf" class="estado" role="status"></p>
+  </section>
+</main>
+<p id="mensaje" class="mensaje" role="status"></p>
 </body>
 </html>
