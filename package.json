@@ -16,22 +16,35 @@
   "unpkg": "./dist/chartree.global.js",
   "jsdelivr": "./dist/chartree.global.js",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/chartree.js" }
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/chartree.js" },
+    "./react": { "types": "./dist/react.d.ts", "default": "./dist/react.js" }
   },
   "scripts": {
     "tipos": "tsc --noEmit",
+    "pretest": "npm run build",
     "test": "node --test \"pruebas/*.test.ts\"",
-    "test:navegador": "npm run build:global && playwright test",
-    "build": "npm run build:esm && npm run build:global && npm run build:tipos",
+    "test:navegador": "npm run build && playwright test",
+    "build": "npm run build:esm && npm run build:react && npm run build:global && npm run build:tipos",
     "build:esm": "esbuild src/index.ts --bundle --minify --format=esm --target=es2022 --outfile=dist/chartree.js",
+    "build:react": "node construir-react.js",
     "build:global": "esbuild src/index.ts --bundle --minify --format=iife --global-name=Chartree --target=es2022 --outfile=dist/chartree.global.js",
     "build:tipos": "tsc --emitDeclarationOnly --declaration --noEmit false --outDir dist",
-    "prepublishOnly": "npm run tipos && npm test && npm run build && npm run test:navegador"
+    "prepublishOnly": "npm run tipos && npm test && npm run test:navegador"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true }
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.1.2"
   }
 }
